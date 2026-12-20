@@ -1,0 +1,13 @@
+*
+!package*.json
+!server/
+!server/**
+**/.env*
+**/*.pem
+**/*.key
+**/*.test.js
+**/*.env
+**/credentials*
+**/secrets/
+**/*.p12
+**/*.pfx

@@ -1,0 +1,10 @@
+[Unit]
+Description=Renew AccessPilot HTTPS certificate
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker run --rm -v /etc/letsencrypt:/etc/letsencrypt -v /var/lib/accesspilot-acme:/webroot certbot/certbot renew --cert-name accesspilot --quiet
+ExecStartPost=/usr/sbin/nginx -t
+ExecStartPost=/usr/bin/systemctl reload nginx

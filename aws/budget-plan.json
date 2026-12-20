@@ -1,0 +1,88 @@
+{
+  "AccountId": "REPLACE_WITH_ACCOUNT_ID",
+  "Budget": {
+    "BudgetName": "AccessPilot-Gross-USD",
+    "BudgetLimit": {
+      "Amount": "75",
+      "Unit": "USD"
+    },
+    "BudgetType": "COST",
+    "TimeUnit": "MONTHLY",
+    "CostTypes": {
+      "IncludeCredit": false,
+      "IncludeRefund": false
+    }
+  },
+  "NotificationsWithSubscribers": [
+    {
+      "Notification": {
+        "NotificationType": "ACTUAL",
+        "ComparisonOperator": "GREATER_THAN",
+        "Threshold": 25,
+        "ThresholdType": "ABSOLUTE_VALUE"
+      },
+      "Subscribers": [
+        {
+          "SubscriptionType": "EMAIL",
+          "Address": "REPLACE_WITH_BUDGET_EMAIL"
+        }
+      ]
+    },
+    {
+      "Notification": {
+        "NotificationType": "ACTUAL",
+        "ComparisonOperator": "GREATER_THAN",
+        "Threshold": 50,
+        "ThresholdType": "ABSOLUTE_VALUE"
+      },
+      "Subscribers": [
+        {
+          "SubscriptionType": "EMAIL",
+          "Address": "REPLACE_WITH_BUDGET_EMAIL"
+        }
+      ]
+    },
+    {
+      "Notification": {
+        "NotificationType": "ACTUAL",
+        "ComparisonOperator": "GREATER_THAN",
+        "Threshold": 75,
+        "ThresholdType": "ABSOLUTE_VALUE"
+      },
+      "Subscribers": [
+        {
+          "SubscriptionType": "EMAIL",
+          "Address": "REPLACE_WITH_BUDGET_EMAIL"
+        }
+      ]
+    },
+    {
+      "Notification": {
+        "NotificationType": "FORECASTED",
+        "ComparisonOperator": "GREATER_THAN",
+        "Threshold": 50,
+        "ThresholdType": "ABSOLUTE_VALUE"
+      },
+      "Subscribers": [
+        {
+          "SubscriptionType": "EMAIL",
+          "Address": "REPLACE_WITH_BUDGET_EMAIL"
+        }
+      ]
+    },
+    {
+      "Notification": {
+        "NotificationType": "FORECASTED",
+        "ComparisonOperator": "GREATER_THAN",
+        "Threshold": 75,
+        "ThresholdType": "ABSOLUTE_VALUE"
+      },
+      "Subscribers": [
+        {
+          "SubscriptionType": "EMAIL",
+          "Address": "REPLACE_WITH_BUDGET_EMAIL"
+        }
+      ]
+    }
+  ]
+}

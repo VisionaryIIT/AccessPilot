@@ -1,0 +1,887 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Parameters": {
+    "QdrantUrl": {
+      "Type": "String",
+      "Default": ""
+    },
+    "QdrantCollection": {
+      "Type": "String",
+      "Default": "accesspilot_knowledge"
+    },
+    "ImageTag": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^([a-zA-Z0-9][a-zA-Z0-9_.-]{0,126})?$"
+    },
+    "SecretArn": {
+      "Type": "String",
+      "Default": ""
+    },
+    "WebOrigin": {
+      "Type": "String",
+      "Default": ""
+    },
+    "ScanHosts": {
+      "Type": "String",
+      "Default": "example.com,www.w3.org"
+    },
+    "Model": {
+      "Type": "String",
+      "Default": "gemini-3.5-flash-lite"
+    },
+    "CrossSite": {
+      "Type": "String",
+      "Default": "true",
+      "AllowedValues": [
+        "true",
+        "false"
+      ]
+    }
+  },
+  "Conditions": {
+    "Deploy": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "ImageTag"
+            },
+            ""
+          ]
+        }
+      ]
+    }
+  },
+  "Rules": {
+    "DeploymentSettings": {
+      "RuleCondition": {
+        "Fn::Not": [
+          {
+            "Fn::Equals": [
+              {
+                "Ref": "ImageTag"
+              },
+              ""
+            ]
+          }
+        ]
+      },
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::And": [
+              {
+                "Fn::Not": [
+                  {
+                    "Fn::Equals": [
+                      {
+                        "Ref": "SecretArn"
+                      },
+                      ""
+                    ]
+                  }
+                ]
+              },
+              {
+                "Fn::Not": [
+                  {
+                    "Fn::Equals": [
+                      {
+                        "Ref": "WebOrigin"
+                      },
+                      ""
+                    ]
+                  }
+                ]
+              },
+              {
+                "Fn::Not": [
+                  {
+                    "Fn::Equals": [
+                      {
+                        "Ref": "ScanHosts"
+                      },
+                      ""
+                    ]
+                  }
+                ]
+              },
+              {
+                "Fn::Not": [
+                  {
+                    "Fn::Equals": [
+                      {
+                        "Ref": "QdrantUrl"
+                      },
+                      ""
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Set secret ARN, origin, scan hosts, and Qdrant parameters."
+        }
+      ]
+    }
+  },
+  "Resources": {
+    "Images": {
+      "Type": "AWS::ECR::Repository",
+      "Properties": {
+        "ImageTagMutability": "IMMUTABLE",
+        "ImageScanningConfiguration": {
+          "ScanOnPush": true
+        },
+        "EncryptionConfiguration": {
+          "EncryptionType": "AES256"
+        }
+      }
+    },
+    "Network": {
+      "Type": "AWS::EC2::VPC",
+      "Properties": {
+        "CidrBlock": "10.82.0.0/16",
+        "EnableDnsHostnames": true,
+        "EnableDnsSupport": true
+      }
+    },
+    "Internet": {
+      "Type": "AWS::EC2::InternetGateway",
+      "Properties": {}
+    },
+    "Attachment": {
+      "Type": "AWS::EC2::VPCGatewayAttachment",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "InternetGatewayId": {
+          "Ref": "Internet"
+        }
+      }
+    },
+    "Edge": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "CidrBlock": "10.82.0.0/24",
+        "AvailabilityZone": {
+          "Fn::Select": [
+            0,
+            {
+              "Fn::GetAZs": ""
+            }
+          ]
+        }
+      }
+    },
+    "PrivateA": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "CidrBlock": "10.82.1.0/24",
+        "AvailabilityZone": {
+          "Fn::Select": [
+            0,
+            {
+              "Fn::GetAZs": ""
+            }
+          ]
+        }
+      }
+    },
+    "PrivateB": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "CidrBlock": "10.82.2.0/24",
+        "AvailabilityZone": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::GetAZs": ""
+            }
+          ]
+        }
+      }
+    },
+    "StaticIP": {
+      "Type": "AWS::EC2::EIP",
+      "Properties": {
+        "Domain": "vpc"
+      },
+      "DependsOn": "Attachment"
+    },
+    "Nat": {
+      "Type": "AWS::EC2::NatGateway",
+      "Properties": {
+        "AllocationId": {
+          "Fn::GetAtt": [
+            "StaticIP",
+            "AllocationId"
+          ]
+        },
+        "SubnetId": {
+          "Ref": "Edge"
+        }
+      }
+    },
+    "ExternalRoutes": {
+      "Type": "AWS::EC2::RouteTable",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        }
+      }
+    },
+    "ExternalDefault": {
+      "Type": "AWS::EC2::Route",
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "ExternalRoutes"
+        },
+        "DestinationCidrBlock": "0.0.0.0/0",
+        "GatewayId": {
+          "Ref": "Internet"
+        }
+      },
+      "DependsOn": "Attachment"
+    },
+    "ExternalAssociation0": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "ExternalRoutes"
+        },
+        "SubnetId": {
+          "Ref": "Edge"
+        }
+      }
+    },
+    "PrivateRoutes": {
+      "Type": "AWS::EC2::RouteTable",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        }
+      }
+    },
+    "PrivateDefault": {
+      "Type": "AWS::EC2::Route",
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "PrivateRoutes"
+        },
+        "DestinationCidrBlock": "0.0.0.0/0",
+        "NatGatewayId": {
+          "Ref": "Nat"
+        }
+      },
+      "DependsOn": "Attachment"
+    },
+    "PrivateAssociation0": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "PrivateRoutes"
+        },
+        "SubnetId": {
+          "Ref": "PrivateA"
+        }
+      }
+    },
+    "PrivateAssociation1": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "PrivateRoutes"
+        },
+        "SubnetId": {
+          "Ref": "PrivateB"
+        }
+      }
+    },
+    "Tasks": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "GroupDescription": "Tasks",
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "CidrIp": "0.0.0.0/0"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 6333,
+            "ToPort": 6333,
+            "CidrIp": "0.0.0.0/0"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 27017,
+            "ToPort": 27017,
+            "CidrIp": "0.0.0.0/0"
+          }
+        ]
+      },
+      "Condition": "Deploy"
+    },
+    "Balancer": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "GroupDescription": "Balancer",
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 4000,
+            "ToPort": 4000,
+            "DestinationSecurityGroupId": {
+              "Ref": "Tasks"
+            }
+          }
+        ]
+      },
+      "Condition": "Deploy"
+    },
+    "GatewayLink": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "GroupDescription": "GatewayLink",
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 80,
+            "ToPort": 80,
+            "DestinationSecurityGroupId": {
+              "Ref": "Balancer"
+            }
+          }
+        ]
+      },
+      "Condition": "Deploy"
+    },
+    "TaskFromLB": {
+      "Type": "AWS::EC2::SecurityGroupIngress",
+      "Properties": {
+        "GroupId": {
+          "Ref": "Tasks"
+        },
+        "SourceSecurityGroupId": {
+          "Ref": "Balancer"
+        },
+        "IpProtocol": "tcp",
+        "FromPort": 4000,
+        "ToPort": 4000
+      },
+      "Condition": "Deploy"
+    },
+    "LBFromLink": {
+      "Type": "AWS::EC2::SecurityGroupIngress",
+      "Properties": {
+        "GroupId": {
+          "Ref": "Balancer"
+        },
+        "SourceSecurityGroupId": {
+          "Ref": "GatewayLink"
+        },
+        "IpProtocol": "tcp",
+        "FromPort": 80,
+        "ToPort": 80
+      },
+      "Condition": "Deploy"
+    },
+    "ALB": {
+      "Type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "Properties": {
+        "Type": "application",
+        "Scheme": "internal",
+        "Subnets": [
+          {
+            "Ref": "PrivateA"
+          },
+          {
+            "Ref": "PrivateB"
+          }
+        ],
+        "SecurityGroups": [
+          {
+            "Ref": "Balancer"
+          }
+        ]
+      },
+      "Condition": "Deploy"
+    },
+    "Targets": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "Protocol": "HTTP",
+        "Port": 4000,
+        "TargetType": "ip",
+        "HealthCheckPath": "/health",
+        "HealthCheckIntervalSeconds": 20,
+        "HealthyThresholdCount": 2,
+        "TargetGroupAttributes": [
+          {
+            "Key": "deregistration_delay.timeout_seconds",
+            "Value": "30"
+          }
+        ]
+      },
+      "Condition": "Deploy"
+    },
+    "Listener": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "LoadBalancerArn": {
+          "Ref": "ALB"
+        },
+        "Port": 80,
+        "Protocol": "HTTP",
+        "DefaultActions": [
+          {
+            "Type": "forward",
+            "TargetGroupArn": {
+              "Ref": "Targets"
+            }
+          }
+        ]
+      },
+      "Condition": "Deploy"
+    },
+    "HttpApi": {
+      "Type": "AWS::ApiGatewayV2::Api",
+      "Properties": {
+        "Name": {
+          "Ref": "AWS::StackName"
+        },
+        "ProtocolType": "HTTP"
+      },
+      "Condition": "Deploy"
+    },
+    "Link": {
+      "Type": "AWS::ApiGatewayV2::VpcLink",
+      "Properties": {
+        "Name": {
+          "Ref": "AWS::StackName"
+        },
+        "SecurityGroupIds": [
+          {
+            "Ref": "GatewayLink"
+          }
+        ],
+        "SubnetIds": [
+          {
+            "Ref": "PrivateA"
+          },
+          {
+            "Ref": "PrivateB"
+          }
+        ]
+      },
+      "Condition": "Deploy"
+    },
+    "Proxy": {
+      "Type": "AWS::ApiGatewayV2::Integration",
+      "Properties": {
+        "ApiId": {
+          "Ref": "HttpApi"
+        },
+        "IntegrationType": "HTTP_PROXY",
+        "IntegrationMethod": "ANY",
+        "ConnectionType": "VPC_LINK",
+        "ConnectionId": {
+          "Ref": "Link"
+        },
+        "IntegrationUri": {
+          "Ref": "Listener"
+        },
+        "PayloadFormatVersion": "1.0",
+        "TimeoutInMillis": 29000,
+        "RequestParameters": {
+          "overwrite:path": "$request.path",
+          "overwrite:header.x-ap-client": "$context.identity.sourceIp"
+        }
+      },
+      "Condition": "Deploy"
+    },
+    "Route": {
+      "Type": "AWS::ApiGatewayV2::Route",
+      "Properties": {
+        "ApiId": {
+          "Ref": "HttpApi"
+        },
+        "RouteKey": "$default",
+        "Target": {
+          "Fn::Join": [
+            "/",
+            [
+              "integrations",
+              {
+                "Ref": "Proxy"
+              }
+            ]
+          ]
+        }
+      },
+      "Condition": "Deploy"
+    },
+    "Stage": {
+      "Type": "AWS::ApiGatewayV2::Stage",
+      "Properties": {
+        "ApiId": {
+          "Ref": "HttpApi"
+        },
+        "StageName": "$default",
+        "AutoDeploy": true,
+        "DefaultRouteSettings": {
+          "ThrottlingBurstLimit": 30,
+          "ThrottlingRateLimit": 15
+        }
+      },
+      "Condition": "Deploy",
+      "DependsOn": "Route"
+    },
+    "Logs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "RetentionInDays": 14
+      },
+      "Condition": "Deploy"
+    },
+    "Execution": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "LaunchOnly",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "ecr:GetAuthorizationToken",
+                  "Resource": "*"
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "ecr:BatchCheckLayerAvailability",
+                    "ecr:GetDownloadUrlForLayer",
+                    "ecr:BatchGetImage"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Images",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Logs",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "secretsmanager:GetSecretValue",
+                  "Resource": {
+                    "Ref": "SecretArn"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "Condition": "Deploy"
+    },
+    "Cluster": {
+      "Type": "AWS::ECS::Cluster",
+      "Properties": {},
+      "Condition": "Deploy"
+    },
+    "Task": {
+      "Type": "AWS::ECS::TaskDefinition",
+      "Properties": {
+        "Cpu": "1024",
+        "Memory": "2048",
+        "NetworkMode": "awsvpc",
+        "RequiresCompatibilities": [
+          "FARGATE"
+        ],
+        "ExecutionRoleArn": {
+          "Fn::GetAtt": [
+            "Execution",
+            "Arn"
+          ]
+        },
+        "RuntimePlatform": {
+          "CpuArchitecture": "X86_64",
+          "OperatingSystemFamily": "LINUX"
+        },
+        "ContainerDefinitions": [
+          {
+            "Name": "api",
+            "Essential": true,
+            "Image": {
+              "Fn::Sub": "${Images.RepositoryUri}:${ImageTag}"
+            },
+            "PortMappings": [
+              {
+                "ContainerPort": 4000
+              }
+            ],
+            "StopTimeout": 120,
+            "Environment": [
+              {
+                "Name": "QDRANT_VECTOR_SIZE",
+                "Value": "1536"
+              },
+              {
+                "Name": "QDRANT_DISTANCE",
+                "Value": "Cosine"
+              },
+              {
+                "Name": "QDRANT_URL",
+                "Value": {
+                  "Ref": "QdrantUrl"
+                }
+              },
+              {
+                "Name": "QDRANT_COLLECTION",
+                "Value": {
+                  "Ref": "QdrantCollection"
+                }
+              },
+              {
+                "Name": "NODE_ENV",
+                "Value": "production"
+              },
+              {
+                "Name": "PORT",
+                "Value": "4000"
+              },
+              {
+                "Name": "API_GATEWAY",
+                "Value": "true"
+              },
+              {
+                "Name": "CROSS_SITE_COOKIE",
+                "Value": {
+                  "Ref": "CrossSite"
+                }
+              },
+              {
+                "Name": "ORIGIN",
+                "Value": {
+                  "Ref": "WebOrigin"
+                }
+              },
+              {
+                "Name": "SCAN_HOSTS",
+                "Value": {
+                  "Ref": "ScanHosts"
+                }
+              },
+              {
+                "Name": "GEMINI_MODEL",
+                "Value": {
+                  "Ref": "Model"
+                }
+              }
+            ],
+            "Secrets": [
+              {
+                "Name": "JWT_SECRET",
+                "ValueFrom": {
+                  "Fn::Sub": "${SecretArn}:JWT_SECRET::"
+                }
+              },
+              {
+                "Name": "MONGODB_URI",
+                "ValueFrom": {
+                  "Fn::Sub": "${SecretArn}:MONGODB_URI::"
+                }
+              },
+              {
+                "Name": "QDRANT_API_KEY",
+                "ValueFrom": {
+                  "Fn::Sub": "${SecretArn}:QDRANT_API_KEY::"
+                }
+              },
+              {
+                "Name": "GEMINI_API_KEY",
+                "ValueFrom": {
+                  "Fn::Sub": "${SecretArn}:GEMINI_API_KEY::"
+                }
+              }
+            ],
+            "HealthCheck": {
+              "Command": [
+                "CMD",
+                "node",
+                "server/health.js"
+              ],
+              "Interval": 30,
+              "StartPeriod": 60,
+              "Retries": 3,
+              "Timeout": 5
+            },
+            "LogConfiguration": {
+              "LogDriver": "awslogs",
+              "Options": {
+                "awslogs-region": {
+                  "Ref": "AWS::Region"
+                },
+                "awslogs-group": {
+                  "Ref": "Logs"
+                },
+                "awslogs-stream-prefix": "api"
+              }
+            }
+          }
+        ]
+      },
+      "Condition": "Deploy"
+    },
+    "Backend": {
+      "Type": "AWS::ECS::Service",
+      "Properties": {
+        "Cluster": {
+          "Ref": "Cluster"
+        },
+        "TaskDefinition": {
+          "Ref": "Task"
+        },
+        "LaunchType": "FARGATE",
+        "PlatformVersion": "LATEST",
+        "DesiredCount": 1,
+        "HealthCheckGracePeriodSeconds": 90,
+        "DeploymentConfiguration": {
+          "DeploymentCircuitBreaker": {
+            "Enable": true,
+            "Rollback": true
+          },
+          "MinimumHealthyPercent": 100,
+          "MaximumPercent": 200
+        },
+        "NetworkConfiguration": {
+          "AwsvpcConfiguration": {
+            "AssignPublicIp": "DISABLED",
+            "SecurityGroups": [
+              {
+                "Ref": "Tasks"
+              }
+            ],
+            "Subnets": [
+              {
+                "Ref": "PrivateA"
+              },
+              {
+                "Ref": "PrivateB"
+              }
+            ]
+          }
+        },
+        "LoadBalancers": [
+          {
+            "ContainerName": "api",
+            "ContainerPort": 4000,
+            "TargetGroupArn": {
+              "Ref": "Targets"
+            }
+          }
+        ]
+      },
+      "Condition": "Deploy",
+      "DependsOn": [
+        "Listener",
+        "TaskFromLB",
+        "PrivateDefault",
+        "PrivateAssociation0",
+        "PrivateAssociation1",
+        "ExternalDefault",
+        "ExternalAssociation0"
+      ]
+    }
+  },
+  "Outputs": {
+    "Registry": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Images",
+          "RepositoryUri"
+        ]
+      }
+    },
+    "AtlasAllowlistIP": {
+      "Value": {
+        "Ref": "StaticIP"
+      }
+    },
+    "ApiEndpoint": {
+      "Value": {
+        "Fn::GetAtt": [
+          "HttpApi",
+          "ApiEndpoint"
+        ]
+      },
+      "Condition": "Deploy"
+    },
+    "LogGroup": {
+      "Value": {
+        "Ref": "Logs"
+      },
+      "Condition": "Deploy"
+    }
+  }
+}

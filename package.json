@@ -1,0 +1,49 @@
+{
+  "name": "accesspilot",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test server/core.test.js server/integrations.test.js",
+    "dev": "vite client",
+    "build": "vite build client",
+    "start": "node server/server.js",
+    "demo": "node demo.mjs",
+    "qa": "node qa.mjs",
+    "qa:docker": "node qa.mjs --docker",
+    "aws:prepare": "node aws/template.mjs",
+    "kb:ingest": "node server/ai/ingest.js",
+    "integrations:check": "node server/ai/check.js"
+  },
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.3.1",
+    "axe-core": "^4.14.1",
+    "axios": "^1.22.0",
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "framer-motion": "^15.0.3",
+    "highlight.js": "^11.13.0",
+    "ipaddr.js": "^2.5.0",
+    "jsonwebtoken": "^9.0.3",
+    "lucide-react": "^1.94.0",
+    "mongoose": "^9.13.6",
+    "pdfkit": "^0.21.0",
+    "playwright": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
+    "recharts": "^3.11.3",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.4"
+  },
+  "devDependencies": {
+    "mongodb-memory-server-core": "^12.1.0",
+    "prettier": "^3.10.3"
+  }
+}

@@ -1,0 +1,6 @@
+[
+ {"source":"/account","target":"/index.html","status":"200"},
+ {"source":"/dashboard","target":"/index.html","status":"200"},
+ {"source":"/login","target":"/index.html","status":"200"},
+ {"source":"/audit/<*>","target":"/index.html","status":"200"}
+]
