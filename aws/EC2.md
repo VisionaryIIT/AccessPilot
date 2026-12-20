@@ -2,7 +2,14 @@
 
 **Hold for explicit spending approval.** This guide creates billable infrastructure. No service has been launched by preparing it. Use Mumbai (ap-south-1). The older stack.json, template.mjs and aws:prepare command describe a different, more expensive architecture. Do not launch them for this deployment.
 
-## 1. Check costs before launch
+## Free Tier only
+
+1. Open Billing and Cost Management → Free Tier. Check the account plan, expiration, remaining allowances and existing usage. An empty usage list does not establish eligibility.
+2. In Mumbai, open EC2 and Amplify without launching anything. If either redirects to account setup, stop. Do not upgrade the plan.
+3. Verify independent coverage for compute hours, CPU credits, storage, public IPv4, traffic, builds and hosting. Check the [EC2 Free Tier terms](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html) and [Amplify plan limits](https://aws.amazon.com/amplify/pricing/). A credit-funded discount does not satisfy a zero-spend, zero-credit requirement.
+4. If coverage is uncertain or overages could be billed, keep the demo local. With the local environment configured, run `npm start` and `npm run dev` in separate terminals. Skip the paid walkthrough below, including IP allocation and budget creation. Budget alerts cannot cap spend.
+
+## 1. Paid scenario only — check costs before launch
 
 In Billing and Cost Management → Credits, confirm the account, available and remaining amounts, expiration and Applicable products for every credit. The last check showed zero active credits. Verify eligibility separately for EC2, EBS, public IPv4 and Amplify. Treat all rates as out-of-pocket until confirmed. Atlas, Qdrant Cloud and Gemini bill outside AWS. Rotate any credentials previously shared in chat before going public.
 
